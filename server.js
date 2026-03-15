@@ -32,6 +32,11 @@ const BACKUP_DIR  = process.env.MUNICIPALITY_BACKUP_DIR
   || path.join(__dirname, 'backups');
 const MACH_PHOTO_DIR = process.env.MUNICIPALITY_MACH_PHOTOS
   || path.join(__dirname, 'machinery_photos');
+const EMP_PHOTO_DIR  = process.env.MUNICIPALITY_EMP_PHOTOS
+  || path.join(
+       process.env.MUNICIPALITY_USER_DATA || __dirname,
+       'employee_photos'
+     );
 
 const BLOCKED_EXT = new Set(['.exe','.bat','.cmd','.sh','.ps1','.vbs','.msi','.dll','.scr','.com','.pif','.hta','.php','.asp','.py','.rb','.pl']);
 const DEFAULTS    = ['\u0627\u0644\u0635\u0627\u062f\u0631','\u0627\u0644\u0648\u0627\u0631\u062f','\u0627\u0644\u062a\u0639\u0627\u0645\u064a\u0645','\u0627\u0644\u0623\u0631\u0634\u064a\u0641','\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a','\u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639','\u0627\u0644\u0639\u0642\u0648\u062f'];
@@ -47,7 +52,7 @@ DEFAULTS.forEach(f=>{
 const numFile=path.join(BASE_DIR,'.numbering.json');
 if(!fs.existsSync(numFile)) fs.writeFileSync(numFile,JSON.stringify({outgoing:0,incoming:0}));
 // Other dirs
-[BACKUP_DIR, MACH_PHOTO_DIR].forEach(d=>{if(!fs.existsSync(d))fs.mkdirSync(d,{recursive:true});});
+[BACKUP_DIR, MACH_PHOTO_DIR, EMP_PHOTO_DIR].forEach(d=>{if(!fs.existsSync(d))fs.mkdirSync(d,{recursive:true});});
 console.log('[server] BASE_DIR:', BASE_DIR);
 console.log('[server] Folders:', DEFAULTS.map(f=>f+':'+fs.existsSync(path.join(BASE_DIR,f))).join(', '));
 
@@ -292,6 +297,24 @@ http.createServer(async(req,res)=>{
   if(pn==='/api/backup/download'){const fname=parsed.query.file;if(!fname||fname.includes('/')||fname.includes('\\')){res.writeHead(400);res.end();return;}const bkPath=path.join(BACKUP_DIR,fname);if(!fs.existsSync(bkPath)){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(fname)}`});fs.createReadStream(bkPath).pipe(res);return;}
   if(pn==='/api/backup/list'){if(!fs.existsSync(BACKUP_DIR)){sendJSON(res,[]);return;}const list=fs.readdirSync(BACKUP_DIR).filter(f=>f.endsWith('.zip')).map(f=>{const st=fs.statSync(path.join(BACKUP_DIR,f));return{name:f,size:st.size,date:st.mtime};}).sort((a,b)=>new Date(b.date)-new Date(a.date));sendJSON(res,list);return;}
   if(pn==='/api/backup/delete'&&req.method==='POST'){const{file}=JSON.parse(await readBody(req));if(!file||file.includes('/')||file.includes('\\')){res.writeHead(400);res.end();return;}const bkPath=path.join(BACKUP_DIR,file);if(fs.existsSync(bkPath))fs.unlinkSync(bkPath);addLog('settings',`\u062d\u0630\u0641 \u0646\u0633\u062e\u0629: ${file}`,CU);sendJSON(res,{ok:true});return;}
+  // ── UPLOAD backup from local file ──
+  if(pn==='/api/backup/upload'&&req.method==='POST'){
+    const ct2=req.headers['content-type']||'',bm2=ct2.match(/boundary=([^\s;]+)/);
+    if(!bm2){res.writeHead(400);res.end();return;}
+    const buf2=await readBody(req);
+    const files2=parseMultipart(buf2,bm2[1]);
+    if(!files2.length){res.writeHead(400);res.end(JSON.stringify({ok:false,msg:'لم يتم اختيار ملف'}));return;}
+    const f2=files2[0];
+    if(!f2.name.endsWith('.zip')){res.writeHead(400);res.end(JSON.stringify({ok:false,msg:'يجب أن يكون الملف بصيغة ZIP'}));return;}
+    if(f2.data.length>200*1024*1024){res.writeHead(413);res.end(JSON.stringify({ok:false,msg:'الملف أكبر من 200MB'}));return;}
+    // Save to backups folder
+    const safeName='uploaded_'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'_'+f2.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const destPath=path.join(BACKUP_DIR,safeName);
+    fs.writeFileSync(destPath,f2.data);
+    addLog('backup',`رفع نسخة: ${safeName} (${fmtSz(f2.data.length)})`,CU);
+    sendJSON(res,{ok:true,filename:safeName,size:f2.data.length});return;
+  }
+
   if(pn==='/api/backup/restore'&&req.method==='POST'){
     const{file}=JSON.parse(await readBody(req));
     if(!file||file.includes('/')||file.includes('\\')){res.writeHead(400);res.end();return;}
@@ -411,6 +434,55 @@ http.createServer(async(req,res)=>{
     addLog('mach_repair',`\u062d\u0630\u0641 \u0633\u062c\u0644 \u0625\u0635\u0644\u0627\u062d: ${m4?m4.name:machineId}`,CU);
     sendJSON(res,{ok:true});return;
   }
+
+  // ── EMPLOYEE PHOTO — Upload ──
+  if(pn==='/api/employees/photo'&&req.method==='POST'){
+    const empId=parsed.query.id;
+    if(!empId){res.writeHead(400);res.end();return;}
+    const ct2=req.headers['content-type']||'',bm2=ct2.match(/boundary=([^\s;]+)/);
+    if(!bm2){res.writeHead(400);res.end();return;}
+    const buf2=await readBody(req);const files2=parseMultipart(buf2,bm2[1]);
+    if(!files2.length){res.writeHead(400);res.end();return;}
+    const f2=files2[0];const ext2=path.extname(f2.name).toLowerCase();
+    const allowed=['.jpg','.jpeg','.png','.webp'];
+    if(!allowed.includes(ext2)){res.writeHead(400);res.end(JSON.stringify({ok:false,msg:'صيغة غير مدعومة'}));return;}
+    if(f2.data.length>2*1024*1024){res.writeHead(413);res.end(JSON.stringify({ok:false,msg:'الصورة أكبر من 2MB'}));return;}
+    // Remove old photo
+    allowed.forEach(e=>{const old=path.join(EMP_PHOTO_DIR,empId+e);if(fs.existsSync(old))fs.unlinkSync(old);});
+    const photoName=`${empId}${ext2}`;
+    fs.writeFileSync(path.join(EMP_PHOTO_DIR,photoName),f2.data);
+    // Update employee record
+    const emp=Employees.get(empId);
+    if(emp){emp.photoFile=photoName;delete emp.photoData;Employees.upsert(emp);}
+    addLog('emp_photo',`صورة موظف: ${empId}`,CU);
+    sendJSON(res,{ok:true,photoFile:photoName});return;
+  }
+
+  // ── EMPLOYEE PHOTO — Serve ──
+  if(pn==='/api/employees/photo'){
+    const fname3=parsed.query.file;
+    if(!fname3||fname3.includes('/')||fname3.includes('\\')){res.writeHead(400);res.end();return;}
+    const pp=path.join(EMP_PHOTO_DIR,fname3);
+    if(!fs.existsSync(pp)){res.writeHead(404);res.end();return;}
+    const ext3=path.extname(fname3).toLowerCase();
+    const mimes3={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'};
+    res.writeHead(200,{'Content-Type':mimes3[ext3]||'image/jpeg','Cache-Control':'public,max-age=3600'});
+    fs.createReadStream(pp).pipe(res);return;
+  }
+
+  // ── EMPLOYEE PHOTO — Delete ──
+  if(pn==='/api/employees/photo/delete'&&req.method==='POST'){
+    const{id}=JSON.parse(await readBody(req));
+    if(!id){res.writeHead(400);res.end();return;}
+    ['.jpg','.jpeg','.png','.webp'].forEach(e=>{
+      const p=path.join(EMP_PHOTO_DIR,id+e);if(fs.existsSync(p))fs.unlinkSync(p);
+    });
+    const emp=Employees.get(id);
+    if(emp){delete emp.photoFile;delete emp.photoData;Employees.upsert(emp);}
+    addLog('emp_photo',`حذف صورة موظف: ${id}`,CU);
+    sendJSON(res,{ok:true});return;
+  }
+
 
   res.writeHead(404);res.end('Not found');
 

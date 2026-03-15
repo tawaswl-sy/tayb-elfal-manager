@@ -24,6 +24,7 @@ const EMP_FILE    = path.join(USER_DATA, 'employees.json');
 const LOG_FILE    = path.join(USER_DATA, 'activity.log.json');
 const MACH_FILE   = path.join(USER_DATA, 'machinery.json');
 const MACH_PHOTO_DIR = path.join(USER_DATA, 'machinery_photos');
+const EMP_PHOTO_DIR  = path.join(USER_DATA, 'employee_photos');
 
 // ── Port ──
 const PORT = 3000;
@@ -47,6 +48,7 @@ function startServer() {
     process.env.MUNICIPALITY_LOG         = LOG_FILE;
     process.env.MUNICIPALITY_MACH        = MACH_FILE;
     process.env.MUNICIPALITY_MACH_PHOTOS = MACH_PHOTO_DIR;
+    process.env.MUNICIPALITY_EMP_PHOTOS  = EMP_PHOTO_DIR;
     process.env.MUNICIPALITY_APP_DIR     = __dirname; // Always use __dirname - works in both dev and packaged
 
     console.log('[main] APP_DIR:', process.env.MUNICIPALITY_APP_DIR);
@@ -231,7 +233,7 @@ app.whenReady().then(async () => {
   try {
     // Ensure ALL required directories exist before server starts
     const DEFAULTS_AR = ['الصادر','الوارد','التعاميم','الأرشيف','القرارات','المشاريع','العقود'];
-    [USER_DATA, DOCS_DIR, BACKUP_DIR, MACH_PHOTO_DIR].forEach(d => {
+    [USER_DATA, DOCS_DIR, BACKUP_DIR, MACH_PHOTO_DIR, EMP_PHOTO_DIR].forEach(d => {
       if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
     });
     // Create default document subfolders

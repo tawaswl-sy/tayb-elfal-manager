@@ -40,16 +40,11 @@
       "!*.log",
       "!*.map",
       "!*.bak",
-      "!server_patch.js"
-    ],
-    "extraResources": [
-      {
-        "from": "مستندات_البلدية",
-        "to": "مستندات_البلدية",
-        "filter": [
-          "**/*"
-        ]
-      }
+      "!server_patch.js",
+      "!municipality.db*",
+      "!مستندات_البلدية/**",
+      "!backups/**",
+      "!machinery_photos/**"
     ],
     "win": {
       "target": [

@@ -230,6 +230,25 @@ body::after{content:'';position:fixed;inset:0;z-index:0;
   #printArea { display: block !important; }
 }
 #printArea { display: none; }
+
+/* ── EMPLOYEE PHOTO UPLOAD ── */
+.photo-upload-zone{
+  width:110px;height:140px;border:2px dashed rgba(201,168,76,.25);border-radius:12px;
+  background:var(--c1);cursor:pointer;overflow:hidden;display:flex;
+  align-items:center;justify-content:center;flex-direction:column;
+  transition:all .25s;position:relative;flex-shrink:0;
+}
+.photo-upload-zone:hover{border-color:var(--g);background:rgba(201,168,76,.06)}
+.photo-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--t4);font-size:11px;text-align:center;padding:8px}
+.photo-preview{width:100%;height:100%;object-fit:cover;display:block}
+.photo-remove-btn{display:block;width:110px;margin-top:6px;padding:5px 8px;background:rgba(255,82,82,.1);border:1px solid rgba(255,82,82,.2);border-radius:7px;color:var(--err);font-family:'Cairo',sans-serif;font-size:11px;cursor:pointer;text-align:center;transition:all .2s}
+.photo-remove-btn:hover{background:rgba(255,82,82,.2)}
+
+/* ── ID CARD BUTTON ── */
+.btn-idcard{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;background:linear-gradient(135deg,rgba(74,158,224,.15),rgba(74,158,224,.08));border:1px solid rgba(74,158,224,.3);border-radius:9px;color:var(--inf);font-family:'Cairo',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+.btn-idcard:hover{background:rgba(74,158,224,.25);border-color:rgba(74,158,224,.5)}
+.btn-idcards-all{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;background:linear-gradient(135deg,#1B4D3E,#245C4A);border:1px solid rgba(27,77,62,.6);border-radius:11px;color:#7DCFB6;font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s}
+.btn-idcards-all:hover{box-shadow:0 4px 16px rgba(27,77,62,.4);transform:translateY(-1px)}
 </style>
 </head>
 <body>
@@ -262,6 +281,7 @@ body::after{content:'';position:fixed;inset:0;z-index:0;
     <div class="sb-sec">إجراءات</div>
     <div class="sbi" onclick="openAdd()"><span class="ic">➕</span><span class="lbl">إضافة موظف</span></div>
     <div class="sbi" onclick="printAll()"><span class="ic">🖨</span><span class="lbl">طباعة الكشف الكامل</span></div>
+    <div class="sbi" onclick="printAllIDCards()"><span class="ic">🪪</span><span class="lbl">طباعة بطاقات الهوية</span></div>
     <div class="sb-foot">
       <div class="sb-user">
         <div class="sb-av">م</div>
@@ -318,6 +338,32 @@ body::after{content:'';position:fixed;inset:0;z-index:0;
       <div class="md-x" onclick="closeModal()">×</div>
     </div>
     <div class="md-body">
+
+      <!-- §0 صورة الموظف -->
+      <div class="fsec">
+        <div class="fsec-title"><div class="fst-ic">📷</div><h4>صورة الموظف</h4></div>
+        <div style="display:flex;align-items:flex-start;gap:20px">
+          <div>
+            <div class="photo-upload-zone" id="photoZone" onclick="document.getElementById('empPhotoInput').click()" title="اضغط لرفع صورة">
+              <img id="empPhotoPreview" class="photo-preview" src="" alt="" style="display:none">
+              <div class="photo-placeholder" id="photoPlaceholder">
+                <span style="font-size:36px;opacity:.4">👤</span>
+                <small>اضغط لرفع صورة</small>
+              </div>
+              <input type="file" id="empPhotoInput" accept="image/*" style="display:none" onchange="previewEmpPhoto(this)">
+            </div>
+            <button type="button" class="photo-remove-btn" id="photoRemoveBtn" onclick="removeEmpPhoto()" style="display:none">✕ إزالة الصورة</button>
+          </div>
+          <div style="flex:1;font-size:12px;color:var(--t3);line-height:2;margin-top:8px">
+            <div>📌 الحجم الموصى به: <strong style="color:var(--t2)">300×400 بكسل</strong></div>
+            <div>📌 الحد الأقصى: <strong style="color:var(--t2)">2MB</strong></div>
+            <div>📌 الصيغ المقبولة: JPG، PNG، WebP</div>
+            <div style="margin-top:8px;padding:8px 12px;background:rgba(201,168,76,.07);border:1px solid rgba(201,168,76,.15);border-radius:8px;color:var(--t3)">
+              💡 الصورة تُستخدم في بطاقة الهوية الوظيفية
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- §1 البيانات الشخصية -->
       <div class="fsec">
@@ -527,6 +573,7 @@ function renderGrid(){
       <div class="ecard-footer">
         <button class="ecbtn ecbtn-edit" onclick="editEmp('${e.id}')">✏ تعديل</button>
         <button class="ecbtn ecbtn-print" onclick="printEmp('${e.id}')">🖨 طباعة</button>
+        <button class="ecbtn" style="background:rgba(27,77,62,.15);border:1px solid rgba(27,77,62,.4);color:#7DCFB6" onclick="printIDCard('${e.id}')">🪪 هوية</button>
         <button class="ecbtn ecbtn-del" onclick="delEmp('${e.id}','${fullName}')">🗑 حذف</button>
       </div>`;
     g.appendChild(card);
@@ -546,13 +593,22 @@ document.getElementById('moEmp').addEventListener('click',e=>{if(e.target===docu
 
 async function saveEmp(){
   const d=getForm();
+  // Don't save photoData in DB — photo is a file
   if(!d.firstName.trim()||!d.lastName.trim()){toast('الاسم مطلوب','terr');return}
   if(editId)d.id=editId;
   const res=await fetch('/api/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
   const result=await res.json();
+  if(empPhotoFile&&result.emp&&result.emp.id){
+    const fd=new FormData();fd.append('photo',empPhotoFile);
+    await fetch('/api/employees/photo?id='+result.emp.id,{method:'POST',body:fd});
+  }
   toast(editId?'تم تحديث بيانات الموظف':'تمت إضافة الموظف بنجاح','tok');
   closeModal();
   await load();
+
+  resetPhotoUI();
+
+  if (e.photoFile) loadPhotoToUI(e.photoFile); else resetPhotoUI();
 }
 async function saveAndPrint(){
   const d=getForm();
@@ -587,6 +643,7 @@ function buildPrintCard(e){
   const yr=e.hireDate?new Date().getFullYear()-new Date(e.hireDate).getFullYear():0;
   const hireAr=e.hireDate?new Date(e.hireDate).toLocaleDateString('ar-SY',{year:'numeric',month:'long',day:'numeric'}):'—';
   const birthAr=e.birthDate?new Date(e.birthDate).toLocaleDateString('ar-SY',{year:'numeric',month:'long',day:'numeric'}):'—';
+  const photoURL=e.photoFile?`/api/employees/photo?file=${encodeURIComponent(e.photoFile)}`:'';
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
 <title>بطاقة موظف — ${fullName}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
@@ -679,6 +736,12 @@ body{font-family:'Cairo',sans-serif;background:#fff;color:#1a1a1a;direction:rtl;
 
 <!-- TITLE -->
 <div class="doc-title"><h3>بطاقة البيانات الوظيفية</h3></div>
+
+<!-- صورة الموظف + §1 -->
+${photoURL ? `<div style="float:left;margin:0 16px 14px 0;text-align:center">
+  <img src="${photoURL}" style="width:110px;height:140px;object-fit:cover;border-radius:8px;border:2px solid #ddd;display:block" alt="">
+  <div style="font-size:10px;color:#aaa;margin-top:4px">صورة الموظف</div>
+</div>` : ''}
 
 <!-- §1 البيانات الشخصية -->
 <div class="section">
@@ -817,6 +880,410 @@ td{padding:6px;border-bottom:1px solid #eee;vertical-align:middle}
   const w=window.open('','_blank','width=1100,height=800');
   w.document.write(html);w.document.close();w.onload=()=>w.print();
 }
+
+// ════════════════════════════════════════════
+// EMPLOYEE PHOTO — File-based (like machinery)
+// ════════════════════════════════════════════
+let empPhotoFile = null;    // File object pending upload
+let empPhotoDataURL = null; // Preview only
+let currentEmpPhotoFile = null; // Existing photoFile name from server
+
+function previewEmpPhoto(input) {
+  const f = input.files[0];
+  if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { toast('الصورة أكبر من 2MB', 'terr'); return; }
+  empPhotoFile = f;
+  const reader = new FileReader();
+  reader.onload = e => {
+    empPhotoDataURL = e.target.result;
+    showPhotoPreview(empPhotoDataURL);
+  };
+  reader.readAsDataURL(f);
+}
+
+function showPhotoPreview(src) {
+  const preview = document.getElementById('empPhotoPreview');
+  const placeholder = document.getElementById('photoPlaceholder');
+  const removeBtn = document.getElementById('photoRemoveBtn');
+  if (preview) { preview.src = src; preview.style.display = 'block'; }
+  if (placeholder) placeholder.style.display = 'none';
+  if (removeBtn) removeBtn.style.display = 'block';
+  const zone = document.getElementById('photoZone');
+  if (zone) zone.style.border = '2px solid rgba(201,168,76,.5)';
+}
+
+async function removeEmpPhoto() {
+  // If editing existing employee — delete from server
+  if (editId && currentEmpPhotoFile) {
+    await fetch('/api/employees/photo/delete', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({id: editId})
+    });
+    currentEmpPhotoFile = null;
+  }
+  empPhotoFile = null;
+  empPhotoDataURL = null;
+  resetPhotoUI();
+}
+
+function resetPhotoUI() {
+  empPhotoFile = null;
+  empPhotoDataURL = null;
+  currentEmpPhotoFile = null;
+  const preview = document.getElementById('empPhotoPreview');
+  const placeholder = document.getElementById('photoPlaceholder');
+  const removeBtn = document.getElementById('photoRemoveBtn');
+  if (preview) { preview.src = ''; preview.style.display = 'none'; }
+  if (placeholder) placeholder.style.display = 'flex';
+  if (removeBtn) removeBtn.style.display = 'none';
+  const zone = document.getElementById('photoZone');
+  if (zone) zone.style.border = '';
+  const input = document.getElementById('empPhotoInput');
+  if (input) input.value = '';
+}
+
+function loadPhotoToUI(photoFile) {
+  if (!photoFile) return;
+  currentEmpPhotoFile = photoFile;
+  const src = '/api/employees/photo?file=' + encodeURIComponent(photoFile);
+  showPhotoPreview(src);
+}
+
+// ════════════════════════════════════════════
+// ID CARD — CR80 (85×54mm at 96dpi = 322×204px)
+// Print scale: use 3.2× for good quality = ~1020×612px
+// ════════════════════════════════════════════
+
+function buildIDCardHTML(empList, singleMode) {
+  const today = new Date().toLocaleDateString('ar-SY', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  // ── BACK (shared) ──
+  const backHTML = `
+    <div class="id-card back">
+      <div class="back-bg"></div>
+      <div class="back-logo-wrap">
+        <img src="${LOGO}" class="back-logo" alt="">
+        <div class="back-mun">مجلس بلدية طيب الفال</div>
+        <div class="back-gov">محافظة دير الزور — الجمهورية العربية السورية</div>
+      </div>
+      <div class="back-stripe"></div>
+      <div class="back-note">
+        يُرجى التعامل باحترام مع حامل هذه البطاقة<br>
+        لكونه موظفاً رسمياً في مجلس البلدية
+      </div>
+      <div class="back-disclaimer">
+        ⚠ هذه البطاقة تعريفية وظيفية فقط — لا تُغني عن الهوية الشخصية<br>
+        ولا تُعتمد إلا لتسهيل أداء المهام الرسمية داخل نطاق البلدية
+      </div>
+      <div class="back-qr-wrap">
+        <canvas class="back-qr" id="qr-back" width="52" height="52"></canvas>
+      </div>
+      <div class="back-footer">بلدية طيب الفال · دير الزور · سوريا · ${new Date().getFullYear()}</div>
+    </div>`;
+
+  // ── FRONTS ──
+  const fronts = empList.map((e, idx) => {
+    const fullName = [e.firstName, e.fatherName, e.lastName].filter(Boolean).join(' ');
+    const empId = e.empNo || e.id || '—';
+    const photo = e.photoFile
+      ? `<img src="/api/employees/photo?file=${encodeURIComponent(e.photoFile)}" class="front-photo" alt="" onerror="this.style.display='none'">`
+      : `<div class="front-photo-ph">👤</div>`;
+    return `
+    <div class="id-pair" id="pair-${idx}">
+      <div class="id-card front">
+        <div class="front-header">
+          <img src="${LOGO}" class="front-logo-wm" alt="">
+          <div class="front-mun-name">بلدية طيب الفال</div>
+          <div class="front-gov-name">دير الزور — سوريا</div>
+        </div>
+        <div class="front-body">
+          <div class="front-photo-wrap">${photo}</div>
+          <div class="front-info">
+            <div class="front-name">${fullName}</div>
+            <div class="front-job">${e.jobTitle || '—'}</div>
+            ${e.dept ? `<div class="front-dept">${e.dept}</div>` : ''}
+            <div class="front-id-row">
+              <span class="front-id-label">رقم الموظف</span>
+              <span class="front-id-val">${empId}</span>
+            </div>
+            ${e.phone ? `<div class="front-phone">📞 ${e.phone}</div>` : ''}
+          </div>
+        </div>
+        <div class="front-qr-wrap">
+          <canvas class="front-qr" id="qr-front-${idx}" width="44" height="44"
+            data-qr="${encodeURIComponent(JSON.stringify({id:empId, name:fullName, job:e.jobTitle||'', dept:e.dept||''}))}">
+          </canvas>
+        </div>
+        <div class="front-footer">
+          <div class="front-stripe-r"></div>
+          <span>الجمهورية العربية السورية</span>
+          <div class="front-stripe-l"></div>
+        </div>
+      </div>
+      ${backHTML}
+    </div>`;
+  }).join('\n');
+
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>بطاقات الهوية الوظيفية</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:#f0f0f0;direction:rtl;
+  print-color-adjust:exact;-webkit-print-color-adjust:exact;padding:20px}
+@page{size:A4;margin:1.5cm}
+
+/* ── PAIR LAYOUT ── */
+.id-pair{
+  display:flex;gap:12px;align-items:flex-start;
+  margin-bottom:20px;page-break-inside:avoid;
+  justify-content:center;
+}
+.page-title{
+  text-align:center;font-family:'Cairo',sans-serif;
+  font-size:13px;color:#666;margin-bottom:18px;
+  padding-bottom:10px;border-bottom:1px solid #ddd;
+}
+.page-title strong{color:#1B4D3E;font-size:15px}
+
+/* ── CARD BASE (CR80: 85.6×54mm at 96dpi ≈ 323×204px, scaled 3x) ── */
+.id-card{
+  width:323px;height:204px;border-radius:10px;
+  position:relative;overflow:hidden;flex-shrink:0;
+  box-shadow:0 4px 18px rgba(0,0,0,.25);
+}
+
+/* ══ FRONT ══ */
+.front{
+  background:linear-gradient(145deg,#0F2318 0%,#1B4D3E 40%,#245C4A 100%);
+  border:2px solid rgba(201,150,58,.4);
+}
+
+/* Watermark logo */
+.front-logo-wm{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:140px;height:140px;object-fit:contain;
+  opacity:.06;pointer-events:none;
+}
+
+.front-header{
+  position:relative;z-index:1;
+  padding:7px 10px 5px;
+  background:linear-gradient(90deg,rgba(27,77,62,.8),rgba(36,92,74,.9));
+  border-bottom:2px solid rgba(201,150,58,.5);
+  display:flex;align-items:center;gap:0;
+  justify-content:center;flex-direction:column;
+}
+.front-mun-name{
+  font-size:10px;font-weight:800;color:#E2B660;
+  letter-spacing:.3px;line-height:1.2;
+}
+.front-gov-name{font-size:8px;color:rgba(201,150,58,.6);line-height:1.2}
+
+.front-body{
+  position:relative;z-index:1;
+  display:flex;gap:8px;padding:8px 8px 4px;
+  align-items:flex-start;
+}
+
+/* Photo */
+.front-photo-wrap{flex-shrink:0}
+.front-photo{
+  width:62px;height:78px;object-fit:cover;
+  border-radius:6px;border:2px solid rgba(201,150,58,.5);
+  display:block;
+}
+.front-photo-ph{
+  width:62px;height:78px;border-radius:6px;
+  border:2px solid rgba(201,150,58,.3);
+  background:rgba(27,77,62,.4);
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;color:rgba(255,255,255,.3);
+}
+
+/* Info */
+.front-info{flex:1;min-width:0;padding-top:2px}
+.front-name{
+  font-family:'Noto Naskh Arabic',serif;
+  font-size:11.5px;font-weight:700;color:#F5F0E8;
+  line-height:1.3;margin-bottom:3px;
+}
+.front-job{
+  font-size:9.5px;font-weight:700;color:#E2B660;
+  background:rgba(201,150,58,.15);border:1px solid rgba(201,150,58,.25);
+  border-radius:4px;padding:2px 6px;display:inline-block;margin-bottom:3px;
+}
+.front-dept{font-size:8.5px;color:rgba(200,220,200,.7);margin-bottom:3px}
+.front-id-row{display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.front-id-label{font-size:8px;color:rgba(201,150,58,.6)}
+.front-id-val{font-size:9px;font-weight:700;color:#C9A84C;font-family:monospace}
+.front-phone{font-size:8px;color:rgba(180,210,190,.65)}
+
+/* QR */
+.front-qr-wrap{
+  position:absolute;bottom:22px;left:8px;z-index:2;
+  background:white;border-radius:3px;padding:2px;
+}
+.front-qr{display:block}
+
+/* Footer */
+.front-footer{
+  position:absolute;bottom:0;left:0;right:0;
+  height:18px;background:rgba(0,0,0,.4);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font-size:7.5px;color:rgba(201,150,58,.6);
+  border-top:1px solid rgba(201,150,58,.2);z-index:2;
+}
+.front-stripe-r,.front-stripe-l{
+  flex:1;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(201,150,58,.4));
+}
+.front-stripe-l{background:linear-gradient(90deg,rgba(201,150,58,.4),transparent)}
+
+/* ══ BACK ══ */
+.back{
+  background:linear-gradient(160deg,#1B4D3E 0%,#0F2318 55%,#1a3a2a 100%);
+  border:2px solid rgba(201,150,58,.35);
+}
+.back-bg{
+  position:absolute;inset:0;
+  background-image:
+    repeating-linear-gradient(45deg,rgba(201,150,58,.03) 0,rgba(201,150,58,.03) 1px,transparent 0,transparent 50%);
+  background-size:12px 12px;
+}
+
+.back-logo-wrap{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;
+  padding:14px 10px 8px;
+}
+.back-logo{
+  width:44px;height:44px;object-fit:contain;
+  filter:drop-shadow(0 0 8px rgba(201,150,58,.4));
+  margin-bottom:4px;
+}
+.back-mun{
+  font-family:'Noto Naskh Arabic',serif;
+  font-size:11px;font-weight:700;color:#E2B660;
+  text-align:center;line-height:1.3;
+}
+.back-gov{font-size:8px;color:rgba(201,150,58,.55);text-align:center}
+
+.back-stripe{
+  height:4px;
+  background:linear-gradient(90deg,#007A3D,#007A3D 33%,#fff 33%,#fff 66%,#000 66%);
+  margin:0 14px;border-radius:2px;
+  position:relative;z-index:1;
+}
+
+.back-note{
+  position:relative;z-index:1;
+  font-family:'Noto Naskh Arabic',serif;
+  font-size:8.5px;color:rgba(230,215,180,.8);
+  text-align:center;line-height:1.8;
+  padding:6px 14px 4px;
+}
+
+.back-disclaimer{
+  position:relative;z-index:1;
+  font-size:7.5px;color:rgba(180,200,180,.5);
+  text-align:center;line-height:1.7;
+  padding:0 10px;border-top:1px solid rgba(201,150,58,.12);margin:0 10px;padding-top:5px;
+}
+
+.back-qr-wrap{
+  position:absolute;bottom:20px;left:10px;z-index:2;
+  background:white;border-radius:3px;padding:2px;
+}
+.back-qr{display:block}
+
+.back-footer{
+  position:absolute;bottom:0;left:0;right:0;
+  height:16px;text-align:center;
+  font-size:7px;color:rgba(201,150,58,.45);
+  background:rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center;
+  border-top:1px solid rgba(201,150,58,.15);z-index:2;
+}
+
+/* ── PRINT ── */
+@media print{
+  body{background:white;padding:8px}
+  .no-print{display:none!important}
+  .id-pair{page-break-inside:avoid;margin-bottom:10px}
+}
+</style>
+</head>
+<body>
+
+<div class="no-print page-title">
+  <strong>بطاقات الهوية الوظيفية — مجلس بلدية طيب الفال</strong><br>
+  <span>${empList.length} بطاقة — طباعة بحجم CR80 (85×54mm)</span><br>
+  <div style="margin-top:10px;display:flex;gap:10px;justify-content:center">
+    <button onclick="window.print()" style="padding:8px 22px;background:#1B4D3E;color:#E2B660;border:1px solid rgba(201,150,58,.4);border-radius:8px;font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer">🖨 طباعة</button>
+    <button onclick="window.close()" style="padding:8px 22px;background:#111;color:#888;border:1px solid #333;border-radius:8px;font-family:'Cairo',sans-serif;font-size:13px;cursor:pointer">✕ إغلاق</button>
+  </div>
+</div>
+
+${fronts}
+
+<scr'+'ipt>
+// Generate QR codes after page loads
+window.onload = function() {
+  // Back QR (municipality info)
+  const backQr = document.getElementById('qr-back');
+  if (backQr && typeof QRCode !== 'undefined') {
+    QRCode.toCanvas(backQr, 'بلدية طيب الفال - محافظة دير الزور - سوريا', {
+      width: 52, margin: 0,
+      color: { dark: '#000000', light: '#FFFFFF' }
+    });
+  }
+  // Front QRs
+  document.querySelectorAll('.front-qr').forEach(canvas => {
+    const data = decodeURIComponent(canvas.getAttribute('data-qr') || '');
+    if (data && typeof QRCode !== 'undefined') {
+      QRCode.toCanvas(canvas, data, {
+        width: 44, margin: 0,
+        color: { dark: '#1B4D3E', light: '#FFFFFF' }
+      });
+    }
+  });
+};
+</scr'+'ipt>
+</body>
+</html>`;
+}
+
+// ── Print single ID card ──
+function printIDCard(id) {
+  const e = employees.find(x => x.id === id);
+  if (!e) return;
+  const html = buildIDCardHTML([e], true);
+  const w = window.open('', '_blank', 'width=900,height=650');
+  w.document.write(html);
+  w.document.close();
+}
+
+// ── Print all ID cards ──
+function printAllIDCards() {
+  let list = employees;
+  // Respect current filter
+  const dept = document.getElementById('filtDept')?.value;
+  if (dept) list = list.filter(e => e.dept === dept);
+  if (viewFilter !== 'all') list = list.filter(e => e.status === viewFilter);
+  if (!list.length) { toast('لا يوجد موظفون', 'terr'); return; }
+  const html = buildIDCardHTML(list, false);
+  const w = window.open('', '_blank', 'width=900,height=750');
+  w.document.write(html);
+  w.document.close();
+}
+
 
 load();
 </script>

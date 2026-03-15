@@ -799,7 +799,20 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--txt);displa
         <strong style="color:var(--g)">💡 محتويات النسخة:</strong> جميع الوثائق + بيانات الموظفين + سجل النشاط<br>
         <span style="color:var(--ok)">♻ الاستعادة:</span> انقر زر ♻ بجانب أي نسخة لاستعادتها (تبقى بيانات الدخول كما هي)
       </div>
-      <button class="btn bp" id="bkBtn" onclick="doBackup()" style="width:100%;justify-content:center;padding:13px;margin-bottom:16px">💾 إنشاء نسخة احتياطية الآن</button>
+      <button class="btn bp" id="bkBtn" onclick="doBackup()" style="width:100%;justify-content:center;padding:13px;margin-bottom:10px">💾 إنشاء نسخة احتياطية الآن</button>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+        <span style="font-size:11px;color:var(--txt4)">أو</span>
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:10px;padding:11px 16px;background:var(--surface);border:1.5px dashed var(--border-g);border-radius:12px;cursor:pointer;transition:all .2s;margin-bottom:16px" id="uploadBkLabel">
+        <span style="font-size:20px">📂</span>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:700;color:var(--txt2)">رفع نسخة احتياطية من الجهاز</div>
+          <div style="font-size:11px;color:var(--txt4)" id="uploadBkHint">اختر ملف .zip محفوظ مسبقاً</div>
+        </div>
+        <input type="file" id="uploadBkFile" accept=".zip" style="display:none" onchange="uploadBackup(this)">
+      </label>
       <div style="font-size:10px;font-weight:700;color:var(--txt4);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">النسخ السابقة</div>
     </div>
     <div id="bkList"></div>
