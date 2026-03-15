@@ -297,24 +297,6 @@ http.createServer(async(req,res)=>{
   if(pn==='/api/backup/download'){const fname=parsed.query.file;if(!fname||fname.includes('/')||fname.includes('\\')){res.writeHead(400);res.end();return;}const bkPath=path.join(BACKUP_DIR,fname);if(!fs.existsSync(bkPath)){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(fname)}`});fs.createReadStream(bkPath).pipe(res);return;}
   if(pn==='/api/backup/list'){if(!fs.existsSync(BACKUP_DIR)){sendJSON(res,[]);return;}const list=fs.readdirSync(BACKUP_DIR).filter(f=>f.endsWith('.zip')).map(f=>{const st=fs.statSync(path.join(BACKUP_DIR,f));return{name:f,size:st.size,date:st.mtime};}).sort((a,b)=>new Date(b.date)-new Date(a.date));sendJSON(res,list);return;}
   if(pn==='/api/backup/delete'&&req.method==='POST'){const{file}=JSON.parse(await readBody(req));if(!file||file.includes('/')||file.includes('\\')){res.writeHead(400);res.end();return;}const bkPath=path.join(BACKUP_DIR,file);if(fs.existsSync(bkPath))fs.unlinkSync(bkPath);addLog('settings',`\u062d\u0630\u0641 \u0646\u0633\u062e\u0629: ${file}`,CU);sendJSON(res,{ok:true});return;}
-  // ── UPLOAD backup from local file ──
-  if(pn==='/api/backup/upload'&&req.method==='POST'){
-    const ct2=req.headers['content-type']||'',bm2=ct2.match(/boundary=([^\s;]+)/);
-    if(!bm2){res.writeHead(400);res.end();return;}
-    const buf2=await readBody(req);
-    const files2=parseMultipart(buf2,bm2[1]);
-    if(!files2.length){res.writeHead(400);res.end(JSON.stringify({ok:false,msg:'لم يتم اختيار ملف'}));return;}
-    const f2=files2[0];
-    if(!f2.name.endsWith('.zip')){res.writeHead(400);res.end(JSON.stringify({ok:false,msg:'يجب أن يكون الملف بصيغة ZIP'}));return;}
-    if(f2.data.length>200*1024*1024){res.writeHead(413);res.end(JSON.stringify({ok:false,msg:'الملف أكبر من 200MB'}));return;}
-    // Save to backups folder
-    const safeName='uploaded_'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'_'+f2.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-    const destPath=path.join(BACKUP_DIR,safeName);
-    fs.writeFileSync(destPath,f2.data);
-    addLog('backup',`رفع نسخة: ${safeName} (${fmtSz(f2.data.length)})`,CU);
-    sendJSON(res,{ok:true,filename:safeName,size:f2.data.length});return;
-  }
-
   if(pn==='/api/backup/restore'&&req.method==='POST'){
     const{file}=JSON.parse(await readBody(req));
     if(!file||file.includes('/')||file.includes('\\')){res.writeHead(400);res.end();return;}
