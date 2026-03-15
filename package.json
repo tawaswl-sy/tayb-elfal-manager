@@ -1,0 +1,91 @@
+{
+  "name": "municipality-manager",
+  "productName": "مدير البلدية",
+  "version": "2.0.0",
+  "description": "نظام إدارة وثائق وبيانات البلديات",
+  "main": "main.js",
+  "author": {
+    "name": "حامد فرحان الحماده",
+    "email": "tawaswl@outlook.com",
+    "url": "https://github.com/tawaswl"
+  },
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "electron-builder --win --x64",
+    "build:ia32": "electron-builder --win --ia32",
+    "migrate": "node migrate.js"
+  },
+  "dependencies": {
+    "mammoth": "^1.12.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "build": {
+    "appId": "com.tawaswl.municipality-manager",
+    "productName": "مدير البلدية",
+    "copyright": "تواصل لخدمات الإنترنت © 2026",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!node_modules/.cache/**",
+      "!*.log",
+      "!*.map",
+      "!*.bak",
+      "!server_patch.js"
+    ],
+    "extraResources": [
+      {
+        "from": "مستندات_البلدية",
+        "to": "مستندات_البلدية",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "مدير البلدية",
+      "license": "LICENSE.txt",
+      "language": "1025",
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "مدير-البلدية-portable-${version}.exe"
+    }
+  }
+}
